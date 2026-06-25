@@ -1,0 +1,222 @@
+// Builds a Ghidra Extension for a given Ghidra installation.
+//
+// An absolute path to the Ghidra installation directory must be supplied either by setting the
+// GHIDRA_INSTALL_DIR environment variable or Gradle project property:
+//
+//     > export GHIDRA_INSTALL_DIR=<Absolute path to Ghidra>
+//     > gradle
+//
+//         or
+//
+//     > gradle -PGHIDRA_INSTALL_DIR=<Absolute path to Ghidra>
+//
+// Gradle should be invoked from the directory of the project to build.  Please see the
+// application.gradle.version property in <GHIDRA_INSTALL_DIR>/Ghidra/application.properties
+// for the correction version of Gradle to use for the Ghidra installation you specify.
+
+//----------------------START "DO NOT MODIFY" SECTION------------------------------
+def ghidraInstallDir
+
+if (System.env.GHIDRA_INSTALL_DIR) {
+	ghidraInstallDir = System.env.GHIDRA_INSTALL_DIR
+}
+else if (project.hasProperty("GHIDRA_INSTALL_DIR")) {
+	ghidraInstallDir = project.getProperty("GHIDRA_INSTALL_DIR")
+}
+else {
+	ghidraInstallDir = "<REPLACE>"
+}
+
+task distributeExtension {
+	group = "Ghidra"
+
+	apply from: new File(ghidraInstallDir).getCanonicalPath() + "/support/buildExtension.gradle"
+	dependsOn ':buildExtension'
+}
+//----------------------END "DO NOT MODIFY" SECTION-------------------------------
+
+repositories {
+	mavenCentral()
+}
+
+dependencies {
+	testImplementation 'junit:junit:4.13.2'
+}
+
+test {
+	testLogging {
+		events 'failed', 'skipped'
+		exceptionFormat 'full'
+	}
+}
+
+buildExtension.exclude '.github/'
+buildExtension.exclude 'README.md'
+buildExtension.exclude '**/*.sla'
+
+def isWindows = System.getProperty('os.name').toLowerCase().contains('win')
+
+def ghidraVersionedName = {
+	def props = new Properties()
+	file("${ghidraInstallDir}/Ghidra/application.properties").withInputStream { props.load(it) }
+	return "ghidra_${props.getProperty('application.version')}_" +
+			"${props.getProperty('application.release.name').toUpperCase()}"
+}()
+
+def ghidraUserExtensionDir = {
+	// XDG_CONFIG_HOME, else %APPDATA% on Windows and ~/.config elsewhere.
+	def configHome = System.getenv('XDG_CONFIG_HOME')
+	if (!configHome) {
+		configHome = isWindows ? System.getenv('APPDATA') : "${System.getProperty('user.home')}/.config"
+	}
+	return file("${configHome}/ghidra/${ghidraVersionedName}/Extensions")
+}()
+
+// Captured at configuration time so task actions never touch Task.project at execution.
+def installedExtensionDir = new File(ghidraUserExtensionDir, project.name)
+
+task uninstallExtension(type: Delete) {
+	group = 'Ghidra'
+	description = 'Removes this extension from the target Ghidra installation.'
+	delete installedExtensionDir
+}
+
+task installExtension(type: Copy) {
+	group = 'Ghidra'
+	description = 'Builds the extension and installs it into the target Ghidra installation.'
+	dependsOn buildExtension, uninstallExtension
+	from zipTree(buildExtension.archiveFile)
+	into ghidraUserExtensionDir
+	doLast { println "[*] Installed into ${installedExtensionDir}" }
+}
+
+task runInGhidra(type: Exec) {
+	group = 'ghidra'
+	description = 'Installs the extension and launches Ghidra (blocks until Ghidra exits).'
+	dependsOn installExtension
+	executable = new File(ghidraInstallDir, isWindows ? 'ghidraRun.bat' : 'ghidraRun')
+}
+
+// Loader test: imports the synthetic patches, plus the patch corpus ($AMD_UCODE_CORPUS) when found,
+// into headless Ghidra. The extension is installed into a settings directory under build/, so the
+// user's own Ghidra settings and extensions are never touched.
+
+def loaderTestDir = layout.buildDirectory.dir('loaderTest').get().asFile
+def syntheticPatchesDir = new File(loaderTestDir, 'patches')
+def loaderTestSettingsDir = new File(loaderTestDir, 'settings')
+def loaderTestCorpusDir = {
+	def env = System.getenv('AMD_UCODE_CORPUS')
+	return env ? file(env) : file('../amd-ucode-collection/patches')
+}()
+// Ghidra's settings directory under $XDG_CONFIG_HOME is "ghidra" when that lies inside the user's home,
+// else "<user>-ghidra" (user name without spaces or any domain/path prefix).
+def loaderTestGhidraSettingsDir = {
+	def home = new File(System.getProperty('user.home')).canonicalPath + File.separator
+	def user = System.getProperty('user.name').replace(' ', '')
+	user = user.substring(user.lastIndexOf('\\') + 1)
+	user = user.substring(user.lastIndexOf('/') + 1)
+	def appDir = loaderTestSettingsDir.canonicalPath.startsWith(home) ? 'ghidra' : "${user}-ghidra"
+	return new File(loaderTestSettingsDir, "${appDir}/${ghidraVersionedName}")
+}()
+
+task generateSyntheticPatches(type: JavaExec) {
+	group = 'verification'
+	description = 'Writes the synthetic patches the loader test imports.'
+	classpath = sourceSets.test.runtimeClasspath
+	mainClass = 'ghidraamdmicrocode.SyntheticPatches'
+	args syntheticPatchesDir.absolutePath
+	outputs.dir syntheticPatchesDir
+}
+
+task installLoaderTestExtension(type: Sync) {
+	group = 'verification'
+	description = 'Installs the built extension into the loader test\'s own Ghidra settings directory.'
+	dependsOn buildExtension
+	from zipTree(buildExtension.archiveFile)
+	into new File(loaderTestGhidraSettingsDir, 'Extensions')
+}
+
+// The returned closure writes the captured output to build/loaderTest/<name>.log and returns that file.
+def headlessGhidra = { Exec task, String name, List<File> imports, String postScript, List<String> scriptArgs ->
+	def projectDir = new File(loaderTestDir, "project-${name}")
+	def output = new ByteArrayOutputStream()
+	task.dependsOn installLoaderTestExtension, generateSyntheticPatches
+	task.executable = new File(ghidraInstallDir, isWindows ? 'support/analyzeHeadless.bat' : 'support/analyzeHeadless')
+	task.args([projectDir.absolutePath, name, '-import'] + imports.collect { it.absolutePath }
+			+ ['-noanalysis', '-deleteProject', '-scriptPath', file('src/test/ghidra_scripts').absolutePath,
+					'-postScript', postScript] + scriptArgs)
+	// Takes precedence over the platform default settings location on every OS.
+	task.environment 'XDG_CONFIG_HOME', loaderTestSettingsDir.absolutePath
+	task.standardOutput = output
+	task.errorOutput = output
+	task.ignoreExitValue = true
+	task.doFirst { projectDir.mkdirs() }
+	return { ->
+		def log = new File(loaderTestDir, "${name}.log")
+		log.bytes = output.toByteArray()
+		return log
+	}
+}
+
+task loaderTest(type: Exec) {
+	group = 'verification'
+	description = 'Imports patches headless with the built extension and verifies what the loader built.'
+	def importDirs = [syntheticPatchesDir] + (loaderTestCorpusDir.isDirectory() ? [loaderTestCorpusDir] : [])
+	def headlessLog = headlessGhidra(it, 'loaderTest', importDirs, 'VerifyLoader.java', [])
+	doFirst {
+		if (!loaderTestCorpusDir.isDirectory()) {
+			println "[*] Patch corpus not found at ${loaderTestCorpusDir}; importing the synthetic patches only"
+		}
+	}
+	doLast {
+		def log = headlessLog()
+		def lines = log.readLines()
+		def passed = lines.count { it.contains('@@VERIFY OK') }
+		def failed = lines.findAll { it.contains('@@VERIFY FAIL') }.collect { it.substring(it.indexOf('@@VERIFY')) }
+		def expected = importDirs.sum { dir -> dir.listFiles().count { it.isFile() } }
+		if (failed || passed != expected) {
+			throw new GradleException("Loader test: ${passed} of ${expected} patches verified, ${failed.size()} failed" +
+					" (full log: ${log})\n  " + failed.take(20).join('\n  '))
+		}
+		println "[*] Loader verified on ${passed} patches (${importDirs.join(', ')})"
+	}
+}
+
+// Language compatibility: languageTest fails when a language layout no longer matches its snapshot,
+// i.e. when a change would break saved programs (see VerifyLanguages.java for how to version it).
+// Refresh the snapshots with updateLanguageSnapshots afterwards.
+
+def languageSnapshotsDir = file('src/test/resources/ghidraamdmicrocode/languages')
+// Headless Ghidra needs some program to run a script on.
+def languageProbePatch = new File(syntheticPatchesDir, 'synthetic_fam0f_k8_plaintext.bin')
+
+task languageTest(type: Exec) {
+	group = 'verification'
+	description = 'Checks that no AMDuCode language layout changed without a version bump.'
+	def headlessLog = headlessGhidra(it, 'languageTest', [languageProbePatch], 'VerifyLanguages.java',
+			[languageSnapshotsDir.absolutePath])
+	doLast {
+		def log = headlessLog()
+		def result = log.readLines().find { it.contains('@@LANGUAGES') }
+		if (result == null || !result.contains('@@LANGUAGES OK')) {
+			throw new GradleException("Language test failed (full log: ${log}):\n  " +
+					(result == null ? 'no result' : result.substring(result.indexOf('@@LANGUAGES'))
+							.replace('(GhidraScript)', '').trim().replace(' | ', '\n  ')))
+		}
+		println "[*] ${result.substring(result.indexOf('@@LANGUAGES') + 12).replace('(GhidraScript)', '').trim()}"
+	}
+}
+
+task updateLanguageSnapshots(type: Exec) {
+	group = 'verification'
+	description = 'Rewrites the AMDuCode language snapshots languageTest checks against.'
+	def headlessLog = headlessGhidra(it, 'updateLanguageSnapshots', [languageProbePatch], 'VerifyLanguages.java',
+			[languageSnapshotsDir.absolutePath, 'update'])
+	doLast {
+		def result = headlessLog().readLines().find { it.contains('@@LANGUAGES UPDATED') }
+		if (result == null) {
+			throw new GradleException('Updating the language snapshots failed (see build/loaderTest/updateLanguageSnapshots.log)')
+		}
+		println "[*] ${result.substring(result.indexOf('@@LANGUAGES') + 12).replace('(GhidraScript)', '').trim()}"
+	}
+}

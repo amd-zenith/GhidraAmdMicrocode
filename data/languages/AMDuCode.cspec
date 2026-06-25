@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  SPDX-License-Identifier: GPL-2.0-or-later
+  SPDX-FileCopyrightText: Antonio Vázquez Blanco <antoniovazquezblanco@gmail.com>
+-->
+
+<compiler_spec>
+  <data_organization>
+    <pointer_size value="4"/>
+  </data_organization>
+
+  <global>
+    <range space="microcode"/>
+    <range space="register"/>
+  </global>
+
+  <stackpointer register="sp" space="microcode" growth="negative"/>
+
+  <default_proto>
+    <prototype name="__asmA" extrapop="0" stackshift="0">
+      <input>
+        <pentry minsize="1" maxsize="4">
+          <register name="r0"/>
+        </pentry>
+      </input>
+      <output>
+        <pentry minsize="1" maxsize="4">
+          <register name="r0"/>
+        </pentry>
+      </output>
+    </prototype>
+  </default_proto>
+</compiler_spec>

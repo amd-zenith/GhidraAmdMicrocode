@@ -1,0 +1,36 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# SPDX-FileCopyrightText: Antonio Vázquez Blanco <antoniovazquezblanco@gmail.com>
+
+name: Dependency Submission
+
+on:
+  push:
+    branches: [ 'main' ]
+
+permissions:
+  contents: write
+
+jobs:
+  dependency-submission:
+    runs-on: ubuntu-latest
+    steps:
+    - name: Checkout sources
+      uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6
+
+    - name: Setup Ghidra
+      id: setup-ghidra
+      uses: antoniovazquezblanco/setup-ghidra@441f19f6bfad6c86303fba088b5727e809db93e1 # v2.3.2
+      with:
+        auth_token: ${{ secrets.GITHUB_TOKEN }}
+
+    - name: Install Java ${{ steps.setup-ghidra.outputs.java_version }}
+      uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
+      with:
+        distribution: 'temurin'
+        java-version: ${{ steps.setup-ghidra.outputs.java_version }}
+
+    - name: Setup Gradle
+      uses: gradle/actions/setup-gradle@3f131e8634966bd73d06cc69884922b02e6faf92 # v6
+
+    - name: Generate and submit dependency graph
+      uses: gradle/actions/dependency-submission@3f131e8634966bd73d06cc69884922b02e6faf92 # v6

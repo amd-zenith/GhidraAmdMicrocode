@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# SPDX-FileCopyrightText: Antonio Vázquez Blanco <antoniovazquezblanco@gmail.com>
+
+# Common AMD microcode skeleton shared by every architecture language.
+
+define endian=little;
+define alignment=1;
+
+# Mirrors the loaded file: file:<addr> is the file offset.
+define space file      type=ram_space      size=4;
+
+# The default code space. Byte-addressed because address sizes > 8 are not supported.
+define space microcode type=ram_space      size=4 default;
+define space register  type=register_space size=4;
+
+# Referenced by the processor spec (pc) and the compiler spec (sp, r0).
+define register offset=0x00 size=4 [ pc sp r0 ];

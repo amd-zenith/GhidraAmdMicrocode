@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# SPDX-FileCopyrightText: Antonio Vázquez Blanco <antoniovazquezblanco@gmail.com>
+
+# Header-only language for architectures whose instruction encoding is not modeled:
+# the common skeleton plus the minimum needed for a valid SLEIGH language.
+@include "AMDuCodeCommon.sinc"
+
+define token placeholder_tok (8)
+  ph_byte = (0,7)
+;
+
+:db ph_byte is ph_byte { }

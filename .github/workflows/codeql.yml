@@ -1,0 +1,68 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# SPDX-FileCopyrightText: Antonio Vázquez Blanco <antoniovazquezblanco@gmail.com>
+
+name: "CodeQL"
+
+on:
+  push:
+    branches: [ "main" ]
+  pull_request:
+    branches: [ "main" ]
+  schedule:
+    - cron: '30 5 * * 1'
+
+jobs:
+  analyze:
+    name: Analyze
+    runs-on: 'ubuntu-latest'
+    timeout-minutes: 360
+    permissions:
+      actions: read
+      contents: read
+      security-events: write
+
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+        - language: actions
+          build-mode: none
+        - language: java-kotlin
+          build-mode: manual
+
+    steps:
+    - name: Checkout repository
+      uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6
+
+    - name: Initialize CodeQL
+      uses: github/codeql-action/init@8aad20d150bbac5944a9f9d289da16a4b0d87c1e # v4
+      with:
+        languages: ${{ matrix.language }}
+        build-mode: ${{ matrix.build-mode }}
+
+    - name: Install Ghidra
+      id: setup-ghidra
+      if: matrix.language == 'java-kotlin'
+      uses: antoniovazquezblanco/setup-ghidra@441f19f6bfad6c86303fba088b5727e809db93e1 # v2.3.2
+      with:
+        auth_token: ${{ secrets.GITHUB_TOKEN }}
+
+    - name: Install Java ${{ steps.setup-ghidra.outputs.java_version }}
+      if: matrix.language == 'java-kotlin'
+      uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
+      with:
+        distribution: 'temurin'
+        java-version: ${{ steps.setup-ghidra.outputs.java_version }}
+
+    - name: Install Gradle
+      if: matrix.language == 'java-kotlin'
+      uses: gradle/actions/setup-gradle@3f131e8634966bd73d06cc69884922b02e6faf92 # v6
+
+    - name: Build
+      if: matrix.language == 'java-kotlin'
+      run: gradle buildExtension
+
+    - name: Perform CodeQL Analysis
+      uses: github/codeql-action/analyze@8aad20d150bbac5944a9f9d289da16a4b0d87c1e # v4
+      with:
+        category: "/language:${{matrix.language}}"

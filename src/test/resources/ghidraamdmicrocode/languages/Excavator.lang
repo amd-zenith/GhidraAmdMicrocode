@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<language version="1" endian="little">
+    <description>
+        <id>AMDuCode:LE:32:Excavator</id>
+        <processor>AMDuCode</processor>
+        <variant>Excavator</variant>
+        <size>32</size>
+    </description>
+    <compiler name="default" id="default" />
+    <spaces>
+        <space name="file" type="ram" size="4" />
+        <space name="microcode" type="ram" size="4" default="yes" />
+        <space name="register" type="register" size="4" />
+    </spaces>
+    <registers>
+        <register name="pc" offset="0x0" bitsize="32" />
+        <register name="sp" offset="0x4" bitsize="32" />
+        <register name="r0" offset="0x8" bitsize="32" />
+    </registers>
+</language>

@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<language version="1" endian="little">
+    <description>
+        <id>AMDuCode:LE:32:Zen1</id>
+        <processor>AMDuCode</processor>
+        <variant>Zen1</variant>
+        <size>32</size>
+    </description>
+    <compiler name="default" id="default" />
+    <spaces>
+        <space name="file" type="ram" size="4" />
+        <space name="microcode" type="ram" size="4" default="yes" />
+        <space name="register" type="register" size="4" />
+    </spaces>
+    <registers>
+        <context_register name="contextreg" offset="0x100" bitsize="32">
+            <field name="slotpos" range="0,2" />
+        </context_register>
+        <register name="pc" offset="0x0" bitsize="32" />
+        <register name="sp" offset="0x4" bitsize="32" />
+        <register name="r0" offset="0x8" bitsize="32" />
+        <register name="reg0" offset="0x1000" bitsize="64" />
+        <register name="reg1" offset="0x1008" bitsize="64" />
+        <register name="reg2" offset="0x1010" bitsize="64" />
+        <register name="reg3" offset="0x1018" bitsize="64" />
+        <register name="reg4" offset="0x1020" bitsize="64" />
+        <register name="reg5" offset="0x1028" bitsize="64" />
+        <register name="reg6" offset="0x1030" bitsize="64" />
+        <register name="reg7" offset="0x1038" bitsize="64" />
+        <register name="reg8" offset="0x1040" bitsize="64" />
+        <register name="reg9" offset="0x1048" bitsize="64" />
+        <register name="reg10" offset="0x1050" bitsize="64" />
+        <register name="reg11" offset="0x1058" bitsize="64" />
+        <register name="reg12" offset="0x1060" bitsize="64" />
+        <register name="reg13" offset="0x1068" bitsize="64" />
+        <register name="reg14" offset="0x1070" bitsize="64" />
+        <register name="reg15" offset="0x1078" bitsize="64" />
+        <register name="rax" offset="0x1080" bitsize="64" />
+        <register name="rcx" offset="0x1088" bitsize="64" />
+        <register name="rdx" offset="0x1090" bitsize="64" />
+        <register name="rbx" offset="0x1098" bitsize="64" />
+        <register name="rsp" offset="0x10a0" bitsize="64" />
+        <register name="rbp" offset="0x10a8" bitsize="64" />
+        <register name="rsi" offset="0x10b0" bitsize="64" />
+        <register name="rdi" offset="0x10b8" bitsize="64" />
+        <register name="r8" offset="0x10c0" bitsize="64" />
+        <register name="r9" offset="0x10c8" bitsize="64" />
+        <register name="r10" offset="0x10d0" bitsize="64" />
+        <register name="r11" offset="0x10d8" bitsize="64" />
+        <register name="r12" offset="0x10e0" bitsize="64" />
+        <register name="r13" offset="0x10e8" bitsize="64" />
+        <register name="r14" offset="0x10f0" bitsize="64" />
+        <register name="r15" offset="0x10f8" bitsize="64" />
+        <register name="ZF" offset="0x200" bitsize="8" />
+        <register name="CF" offset="0x201" bitsize="8" />
+        <register name="SF" offset="0x202" bitsize="8" />
+    </registers>
+</language>

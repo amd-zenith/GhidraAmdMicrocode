@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<language version="1" endian="little">
+    <description>
+        <id>AMDuCode:LE:32:K8</id>
+        <processor>AMDuCode</processor>
+        <variant>K8</variant>
+        <size>32</size>
+    </description>
+    <compiler name="default" id="default" />
+    <spaces>
+        <space name="file" type="ram" size="4" />
+        <space name="microcode" type="ram" size="4" default="yes" />
+        <space name="register" type="register" size="4" />
+    </spaces>
+    <registers>
+        <context_register name="contextreg" offset="0x100" bitsize="32">
+            <field name="slotpos" range="0,1" />
+        </context_register>
+        <register name="pc" offset="0x0" bitsize="32" />
+        <register name="sp" offset="0x4" bitsize="32" />
+        <register name="r0" offset="0x8" bitsize="32" />
+        <register name="ucond" offset="0x210" bitsize="8" />
+    </registers>
+</language>

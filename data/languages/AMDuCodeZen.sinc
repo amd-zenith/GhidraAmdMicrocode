@@ -1,0 +1,243 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# SPDX-FileCopyrightText: Antonio Vázquez Blanco <antoniovazquezblanco@gmail.com>
+
+# AMD Zen microcode (families 0x17, 0x19 and 0x1a).
+#
+# The body is an array of packages: four 64-bit micro-ops followed by one 32-bit
+# sequence word (36 bytes), one micro-address each. Ghidra addresses are
+# byte-granular, so each op and the sequence word is its own instruction, and a
+# context field (slotpos) tells them apart: 0..3 micro-op, 4 sequence word.
+
+@include "AMDuCodeCommon.sinc"
+
+define register offset=0x1000 size=8 [
+  reg0 reg1 reg2 reg3 reg4 reg5 reg6 reg7 reg8 reg9 reg10 reg11 reg12 reg13 reg14 reg15
+  rax rcx rdx rbx rsp rbp rsi rdi r8 r9 r10 r11 r12 r13 r14 r15
+];
+
+# Microcode flags. SF is a best-effort stand-in for the signed branch conditions;
+# no instruction writes these yet (no ALU semantics).
+define register offset=0x200 size=1 [ ZF CF SF ];
+
+# The loader pins slotpos at every op and sequence-word address. Noflow keeps a
+# fall-through from carrying the previous slot's value into the next one, so the
+# pinned value always decides.
+define register offset=0x100 size=4 contextreg;
+define context contextreg
+  slotpos = (0,2) noflow
+;
+
+define token uop_tok (64)
+  imm16        = (0,15)
+  imm_signed   = (16,16)
+  imm32_mode   = (17,17)
+  imm_mode     = (19,19)
+  offset10     = (0,9)
+  segment      = (10,13)
+  address13    = (0,12)
+  rt           = (21,25)
+  rs           = (26,30)
+  rd           = (31,35)
+  rmod         = (36,36)
+  read_zf      = (37,37)
+  read_cf      = (38,38)
+  write_zf     = (39,39)
+  write_cf     = (40,40)
+  native_flags = (41,41)
+  size_flags   = (42,44)
+  load         = (45,45)
+  store        = (46,46)
+  operation    = (47,54)
+  op_hi        = (51,54)
+  cond         = (47,50)
+  exec_unit    = (59,61)
+;
+
+define token seq_tok (32)
+  seq_word   = (0,31)
+  seq_target = (0,12)
+  seq_cont   = (0,0)
+  seq_comp   = (1,1)
+  seq_branch = (17,17)
+  seq_imm    = (20,20)
+;
+
+attach variables [ rd rs rt ] [
+  reg0 reg1 reg2 reg3 reg4 reg5 reg6 reg7 reg8 reg9 reg10 reg11 reg12 reg13 reg14 reg15
+  rax rcx rdx rbx rsp rbp rsi rdi r8 r9 r10 r11 r12 r13 r14 r15
+];
+
+segop: "vs"    is segment=0  { }
+segop: "cpuid" is segment=1  { }
+segop: "msr1"  is segment=5  { }
+segop: "ls"    is segment=6  { }
+segop: "ucode" is segment=9  { }
+segop: "msr2"  is segment=12 { }
+segop: segment is segment    { }
+
+# Mnemonic suffix: ".zcZCn" flags, then the size letter (b/w/d; other sizes print nothing).
+fz: ""  is read_zf=0      { }
+fz: "z" is read_zf=1      { }
+fc: ""  is read_cf=0      { }
+fc: "c" is read_cf=1      { }
+fZ: ""  is write_zf=0     { }
+fZ: "Z" is write_zf=1     { }
+fC: ""  is write_cf=0     { }
+fC: "C" is write_cf=1     { }
+fn: ""  is native_flags=0 { }
+fn: "n" is native_flags=1 { }
+
+fsz: "b" is size_flags=0 { }
+fsz: "w" is size_flags=1 { }
+fsz: ""  is size_flags=2 { }
+fsz: "d" is size_flags=3 { }
+fsz: ""  is size_flags=4 { }
+fsz: ""  is size_flags=5 { }
+fsz: ""  is size_flags=6 { }
+fsz: ""  is size_flags=7 { }
+
+# No suffix at all (not even the dot) when no flag is set and the size prints no letter.
+sfx: "" is read_zf=0 & read_cf=0 & write_zf=0 & write_cf=0 & native_flags=0
+        & (size_flags=2 | size_flags=4 | size_flags=5 | size_flags=6 | size_flags=7) { }
+sfx: "."^fz^fc^fZ^fC^fn^fsz is fz & fc & fZ & fC & fn & fsz { }
+
+src2: rt    is imm_mode=0 & rt    { }
+src2: imm16 is imm_mode=1 & imm16 { }
+
+# imm32_mode marks a 32-bit immediate; only the current imm16 half is shown.
+i32: ""              is imm32_mode=0 { }
+i32: ", imm32:"^imm16 is imm32_mode=1 & imm16 { }
+
+instr: "nop"^sfx              is operation=0xff & load=0 & store=0 & sfx { }
+instr: "mov"^sfx rd, src2^i32   is operation=0xa0 & load=0 & store=0 & sfx & rd & src2 & i32 { }
+
+instr: "add"^sfx  rd, rs, src2^i32 is operation=0x5f & load=0 & store=0 & sfx & rd & rs & src2 & i32 { }
+instr: "adc"^sfx  rd, rs, src2^i32 is operation=0x5d & load=0 & store=0 & sfx & rd & rs & src2 & i32 { }
+instr: "sub"^sfx  rd, rs, src2^i32 is operation=0x50 & load=0 & store=0 & sfx & rd & rs & src2 & i32 { }
+instr: "sbb"^sfx  rd, rs, src2^i32 is operation=0x52 & load=0 & store=0 & sfx & rd & rs & src2 & i32 { }
+instr: "mul"^sfx  rd, rs, src2^i32 is operation=0x60 & load=0 & store=0 & sfx & rd & rs & src2 & i32 { }
+# The low nibble of 0x20-0x2f / 0x30-0x3f only changes flags and size, so each block is one mnemonic.
+instr: "sub2"^sfx rd, rs, src2^i32 is op_hi=2 & load=0 & store=0 & sfx & rd & rs & src2 & i32 { }  # rs - src2
+instr: "and2"^sfx rd, rs, src2^i32 is op_hi=3 & load=0 & store=0 & sfx & rd & rs & src2 & i32 { }  # rs & src2
+
+instr: "and"^sfx rd, rs, src2^i32 is operation=0xb0 & load=0 & store=0 & sfx & rd & rs & src2 & i32 { }
+instr: "xor"^sfx rd, rs, src2^i32 is operation=0xb5 & load=0 & store=0 & sfx & rd & rs & src2 & i32 { }
+instr: "or"^sfx  rd, rs, src2^i32 is operation=0xbe & load=0 & store=0 & sfx & rd & rs & src2 & i32 { }
+
+# A - B - 1 (constant borrow)
+instr: "subb"^sfx rd, rs, src2^i32 is operation=0x18 & load=0 & store=0 & sfx & rd & rs & src2 & i32 { }
+instr: "subb"^sfx rd, rs, src2^i32 is operation=0x19 & load=0 & store=0 & sfx & rd & rs & src2 & i32 { }
+instr: "subb"^sfx rd, rs, src2^i32 is operation=0x1a & load=0 & store=0 & sfx & rd & rs & src2 & i32 { }
+instr: "subb"^sfx rd, rs, src2^i32 is operation=0x1b & load=0 & store=0 & sfx & rd & rs & src2 & i32 { }
+instr: "subb"^sfx rd, rs, src2^i32 is operation=0x51 & load=0 & store=0 & sfx & rd & rs & src2 & i32 { }
+instr: "rsub"^sfx rd, rs, src2^i32 is operation=0x54 & load=0 & store=0 & sfx & rd & rs & src2 & i32 { }  # B - A
+instr: "rsbb"^sfx rd, rs, src2^i32 is operation=0x56 & load=0 & store=0 & sfx & rd & rs & src2 & i32 { }  # B - A - CF
+instr: "addo"^sfx rd, rs, src2^i32 is operation=0x5c & load=0 & store=0 & sfx & rd & rs & src2 & i32 { }  # A + B + 1
+instr: "add"^sfx  rd, rs, src2^i32 is operation=0x5e & load=0 & store=0 & sfx & rd & rs & src2 & i32 { }  # A + B (alt encoding of 0x5f)
+instr: "andn"^sfx rd, rs, src2^i32 is operation=0xb1 & load=0 & store=0 & sfx & rd & rs & src2 & i32 { }  # A & ~B
+instr: "andn"^sfx rd, rs, src2^i32 is operation=0xb3 & load=0 & store=0 & sfx & rd & rs & src2 & i32 { }  # ~A & B
+# Alternate encodings of mov (canonical is 0xa0)
+instr: "mov"^sfx  rd, src2^i32      is operation=0xb6 & load=0 & store=0 & sfx & rd & src2 & i32 { }
+instr: "mov"^sfx  rd, src2^i32      is operation=0xc2 & load=0 & store=0 & sfx & rd & src2 & i32 { }
+instr: "mov"^sfx  rd, src2^i32      is operation=0xd0 & load=0 & store=0 & sfx & rd & src2 & i32 { }
+# Copies rs: the "no shift" encoding in the shift block
+instr: "mova"^sfx rd, rs           is operation=0x4d & load=0 & store=0 & sfx & rd & rs { }
+# rol(A, B+1)
+instr: "rol1"^sfx rd, rs, src2^i32 is operation=0x43 & load=0 & store=0 & sfx & rd & rs & src2 & i32 { }
+
+# popcnt/bitrev/lzcnt take only src2; crc32c folds src2 into rs
+instr: "popcnt"^sfx rd, src2^i32     is operation=0x70 & load=0 & store=0 & sfx & rd & src2 & i32 { }
+instr: "bitrev"^sfx rd, src2^i32     is operation=0x72 & load=0 & store=0 & sfx & rd & src2 & i32 { }
+instr: "lzcnt"^sfx  rd, src2^i32     is operation=0x73 & load=0 & store=0 & sfx & rd & src2 & i32 { }
+instr: "crc32c"^sfx rd, rs, src2^i32 is operation=0x7b & load=0 & store=0 & sfx & rd & rs & src2 & i32 { }
+
+instr: "shl"^sfx rd, rs, src2^i32 is operation=0x40 & load=0 & store=0 & sfx & rd & rs & src2 & i32 { }
+instr: "scl"^sfx rd, rs, src2^i32 is operation=0x41 & load=0 & store=0 & sfx & rd & rs & src2 & i32 { }
+instr: "rol"^sfx rd, rs, src2^i32 is operation=0x42 & load=0 & store=0 & sfx & rd & rs & src2 & i32 { }
+instr: "rcl"^sfx rd, rs, src2^i32 is operation=0x44 & load=0 & store=0 & sfx & rd & rs & src2 & i32 { }
+instr: "shr"^sfx rd, rs, src2^i32 is operation=0x48 & load=0 & store=0 & sfx & rd & rs & src2 & i32 { }
+instr: "scr"^sfx rd, rs, src2^i32 is operation=0x49 & load=0 & store=0 & sfx & rd & rs & src2 & i32 { }
+instr: "ror"^sfx rd, rs, src2^i32 is operation=0x4a & load=0 & store=0 & sfx & rd & rs & src2 & i32 { }
+instr: "rcr"^sfx rd, rs, src2^i32 is operation=0x4c & load=0 & store=0 & sfx & rd & rs & src2 & i32 { }
+instr: "sar"^sfx rd, rs, src2^i32 is operation=0x4e & load=0 & store=0 & sfx & rd & rs & src2 & i32 { }
+
+instr: "movxy_x"^sfx  rd, rs, src2^i32 is operation=0x90 & load=0 & store=0 & sfx & rd & rs & src2 & i32 { }
+instr: "movxy_y"^sfx  rd, rs, src2^i32 is operation=0x91 & load=0 & store=0 & sfx & rd & rs & src2 & i32 { }
+instr: "movxy_b"^sfx  rd, rs, src2^i32 is operation=0x92 & load=0 & store=0 & sfx & rd & rs & src2 & i32 { }
+instr: "movxy_nb"^sfx rd, rs, src2^i32 is operation=0x93 & load=0 & store=0 & sfx & rd & rs & src2 & i32 { }
+instr: "movxy_z"^sfx  rd, rs, src2^i32 is operation=0x94 & load=0 & store=0 & sfx & rd & rs & src2 & i32 { }
+instr: "movxy_nz"^sfx rd, rs, src2^i32 is operation=0x95 & load=0 & store=0 & sfx & rd & rs & src2 & i32 { }
+instr: "movxy_be"^sfx rd, rs, src2^i32 is operation=0x96 & load=0 & store=0 & sfx & rd & rs & src2 & i32 { }
+instr: "movxy_a"^sfx  rd, rs, src2^i32 is operation=0x97 & load=0 & store=0 & sfx & rd & rs & src2 & i32 { }
+instr: "movxy_l"^sfx  rd, rs, src2^i32 is operation=0x98 & load=0 & store=0 & sfx & rd & rs & src2 & i32 { }
+instr: "movxy_ge"^sfx rd, rs, src2^i32 is operation=0x99 & load=0 & store=0 & sfx & rd & rs & src2 & i32 { }
+instr: "movxy_le"^sfx rd, rs, src2^i32 is operation=0x9a & load=0 & store=0 & sfx & rd & rs & src2 & i32 { }
+instr: "movxy_g"^sfx  rd, rs, src2^i32 is operation=0x9b & load=0 & store=0 & sfx & rd & rs & src2 & i32 { }
+instr: "movxy_s"^sfx  rd, rs, src2^i32 is operation=0x9c & load=0 & store=0 & sfx & rd & rs & src2 & i32 { }
+instr: "movxy_ns"^sfx rd, rs, src2^i32 is operation=0x9e & load=0 & store=0 & sfx & rd & rs & src2 & i32 { }
+
+# Memory load (0xde) and store (0xa0): most specific operand form first.
+instr: "mov"^sfx rd, segop:[rs]                 is load=1 & operation=0xde & store=0 & rt=0 & offset10=0 & sfx & rd & segop & rs { }
+instr: "mov"^sfx rd, segop:[rs + rt]            is load=1 & operation=0xde & store=0 & offset10=0 & sfx & rd & segop & rs & rt { }
+instr: "mov"^sfx rd, segop:[rs + offset10]      is load=1 & operation=0xde & store=0 & rt=0 & sfx & rd & segop & rs & offset10 { }
+instr: "mov"^sfx rd, segop:[rs + rt + offset10] is load=1 & operation=0xde & store=0 & sfx & rd & segop & rs & rt & offset10 { }
+
+instr: "mov"^sfx segop:[rs], rd                is store=1 & operation=0xa0 & load=0 & rt=0 & offset10=0 & sfx & rd & segop & rs { }
+instr: "mov"^sfx segop:[rs + rt], rd            is store=1 & operation=0xa0 & load=0 & offset10=0 & sfx & rd & segop & rs & rt { }
+instr: "mov"^sfx segop:[rs + offset10], rd      is store=1 & operation=0xa0 & load=0 & rt=0 & sfx & rd & segop & rs & offset10 { }
+instr: "mov"^sfx segop:[rs + rt + offset10], rd is store=1 & operation=0xa0 & load=0 & sfx & rd & segop & rs & rt & offset10 { }
+
+# ALU load-execute: rd = rs OP seg:[rt + offset10]. Which of rs/rt is the ALU source and
+# which the address base is unconfirmed; shown as rs source, rt base.
+instr: "add"^sfx  rd, rs, segop:[rt + offset10] is load=1 & store=0 & operation=0x5f & sfx & rd & rs & segop & rt & offset10 { }
+instr: "sub"^sfx  rd, rs, segop:[rt + offset10] is load=1 & store=0 & operation=0x50 & sfx & rd & rs & segop & rt & offset10 { }
+instr: "subb"^sfx rd, rs, segop:[rt + offset10] is load=1 & store=0 & operation=0x51 & sfx & rd & rs & segop & rt & offset10 { }
+instr: "or"^sfx   rd, rs, segop:[rt + offset10] is load=1 & store=0 & operation=0xbe & sfx & rd & rs & segop & rt & offset10 { }
+
+# Branch ops are operation < 0x10 (op_hi=0). The target micro-address is scaled to
+# the byte address of the target package (* 36) and exported as a static reference.
+brdest: reloc is address13 [ reloc = address13 * 36; ] { export *:1 reloc; }
+
+# cond is the low nibble of operation; signed conditions are best-effort over ZF/CF/SF.
+brcc: "jb"  is cond=2  { export CF; }
+brcc: "jnb" is cond=3  { c:1 = CF == 0; export c; }
+brcc: "jz"  is cond=4  { export ZF; }
+brcc: "jnz" is cond=5  { c:1 = ZF == 0; export c; }
+brcc: "jbe" is cond=6  { c:1 = CF | ZF; export c; }
+brcc: "ja"  is cond=7  { c:1 = (CF | ZF) == 0; export c; }
+brcc: "jl"  is cond=8  { export SF; }
+brcc: "jge" is cond=9  { c:1 = SF == 0; export c; }
+brcc: "jle" is cond=10 { c:1 = SF | ZF; export c; }
+brcc: "jg"  is cond=11 { c:1 = (SF | ZF) == 0; export c; }
+brcc: "js"  is cond=12 { export SF; }
+brcc: "jns" is cond=13 { c:1 = SF == 0; export c; }
+
+instr: "jmp"^sfx brdest is op_hi=0 & load=0 & store=0 & cond=1 & sfx & brdest { goto brdest; }
+instr: brcc^sfx brdest  is op_hi=0 & load=0 & store=0 & brcc & sfx & brdest { if (brcc) goto brdest; }
+
+# Branch op with an unknown condition (cond 0/14/15): no flow. It needs its own
+# constructor because the brcc constructor above would otherwise claim it (SLEIGH
+# does not fall back when the brcc subtable fails to match).
+instr: "unk_op"^sfx operation, rd, rs, src2^i32
+  is op_hi=0 & load=0 & store=0 & (cond=0 | cond=14 | cond=15) & sfx & operation & rd & rs & src2 & i32 { }
+# Any other unrecognized operation (least specific).
+instr: "unk_op"^sfx operation, rd, rs, src2^i32 is sfx & operation & rd & rs & src2 & i32 { }
+
+:^instr is (slotpos=0 | slotpos=1 | slotpos=2 | slotpos=3) & instr
+{
+  build instr;
+}
+
+swdest: reloc is seq_target [ reloc = seq_target * 36; ] { export *:1 reloc; }
+
+:sw_branch swdest is slotpos=4 & seq_branch=1 & swdest
+{ goto swdest; }
+
+:sw_continue is slotpos=4 & seq_branch=0 & seq_cont=1
+{ }
+
+:sw_complete is slotpos=4 & seq_branch=0 & seq_cont=0 & seq_comp=1
+{ return [0:4]; }
+
+:sw_raw seq_word is slotpos=4 & seq_branch=0 & seq_cont=0 & seq_comp=0 & seq_word
+{ }

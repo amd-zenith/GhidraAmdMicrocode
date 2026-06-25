@@ -1,0 +1,201 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  SPDX-License-Identifier: GPL-2.0-or-later
+  SPDX-FileCopyrightText: Antonio Vázquez Blanco <antoniovazquezblanco@gmail.com>
+-->
+
+<language_definitions>
+
+  <language processor="AMDuCode"
+            endian="little"
+            size="32"
+            variant="K8"
+            version="1.0"
+            slafile="AMDuCode_K8.sla"
+            processorspec="AMDuCode.pspec"
+            id="AMDuCode:LE:32:K8">
+    <description>AMD K8 Microcode</description>
+    <compiler name="default" spec="AMDuCode.cspec" id="default"/>
+  </language>
+
+  <language processor="AMDuCode"
+            endian="little"
+            size="32"
+            variant="K10"
+            version="1.0"
+            slafile="AMDuCode_K10.sla"
+            processorspec="AMDuCode.pspec"
+            id="AMDuCode:LE:32:K10">
+    <description>AMD K10 Microcode</description>
+    <compiler name="default" spec="AMDuCode.cspec" id="default"/>
+  </language>
+
+  <language processor="AMDuCode"
+            endian="little"
+            size="32"
+            variant="Bobcat"
+            version="1.0"
+            slafile="AMDuCode_Bobcat.sla"
+            processorspec="AMDuCodeHeader.pspec"
+            id="AMDuCode:LE:32:Bobcat">
+    <description>AMD Bobcat Microcode</description>
+    <compiler name="default" spec="AMDuCode.cspec" id="default"/>
+  </language>
+
+  <language processor="AMDuCode"
+            endian="little"
+            size="32"
+            variant="Bulldozer"
+            version="1.0"
+            slafile="AMDuCode_Bulldozer.sla"
+            processorspec="AMDuCodeHeader.pspec"
+            id="AMDuCode:LE:32:Bulldozer">
+    <description>AMD Bulldozer Microcode</description>
+    <compiler name="default" spec="AMDuCode.cspec" id="default"/>
+  </language>
+
+  <language processor="AMDuCode"
+            endian="little"
+            size="32"
+            variant="Piledriver"
+            version="1.0"
+            slafile="AMDuCode_Piledriver.sla"
+            processorspec="AMDuCodeHeader.pspec"
+            id="AMDuCode:LE:32:Piledriver">
+    <description>AMD Piledriver Microcode</description>
+    <compiler name="default" spec="AMDuCode.cspec" id="default"/>
+  </language>
+
+  <language processor="AMDuCode"
+            endian="little"
+            size="32"
+            variant="Steamroller"
+            version="1.0"
+            slafile="AMDuCode_Steamroller.sla"
+            processorspec="AMDuCodeHeader.pspec"
+            id="AMDuCode:LE:32:Steamroller">
+    <description>AMD Steamroller Microcode</description>
+    <compiler name="default" spec="AMDuCode.cspec" id="default"/>
+  </language>
+
+  <language processor="AMDuCode"
+            endian="little"
+            size="32"
+            variant="Excavator"
+            version="1.0"
+            slafile="AMDuCode_Excavator.sla"
+            processorspec="AMDuCodeHeader.pspec"
+            id="AMDuCode:LE:32:Excavator">
+    <description>AMD Excavator Microcode</description>
+    <compiler name="default" spec="AMDuCode.cspec" id="default"/>
+  </language>
+
+  <language processor="AMDuCode"
+            endian="little"
+            size="32"
+            variant="Jaguar"
+            version="1.0"
+            slafile="AMDuCode_Jaguar.sla"
+            processorspec="AMDuCodeHeader.pspec"
+            id="AMDuCode:LE:32:Jaguar">
+    <description>AMD Jaguar Microcode</description>
+    <compiler name="default" spec="AMDuCode.cspec" id="default"/>
+  </language>
+
+  <language processor="AMDuCode"
+            endian="little"
+            size="32"
+            variant="Puma"
+            version="1.0"
+            slafile="AMDuCode_Puma.sla"
+            processorspec="AMDuCodeHeader.pspec"
+            id="AMDuCode:LE:32:Puma">
+    <description>AMD Puma Microcode</description>
+    <compiler name="default" spec="AMDuCode.cspec" id="default"/>
+  </language>
+
+  <language processor="AMDuCode"
+            endian="little"
+            size="32"
+            variant="Zen1"
+            version="1.0"
+            slafile="AMDuCode_Zen1.sla"
+            processorspec="AMDuCode.pspec"
+            id="AMDuCode:LE:32:Zen1">
+    <description>AMD Zen 1 Microcode</description>
+    <compiler name="default" spec="AMDuCode.cspec" id="default"/>
+  </language>
+
+  <language processor="AMDuCode"
+            endian="little"
+            size="32"
+            variant="Zen2"
+            version="1.0"
+            slafile="AMDuCode_Zen2.sla"
+            processorspec="AMDuCode.pspec"
+            id="AMDuCode:LE:32:Zen2">
+    <description>AMD Zen 2 Microcode</description>
+    <compiler name="default" spec="AMDuCode.cspec" id="default"/>
+  </language>
+
+  <language processor="AMDuCode"
+            endian="little"
+            size="32"
+            variant="Zen3"
+            version="1.0"
+            slafile="AMDuCode_Zen3.sla"
+            processorspec="AMDuCode.pspec"
+            id="AMDuCode:LE:32:Zen3">
+    <description>AMD Zen 3 Microcode</description>
+    <compiler name="default" spec="AMDuCode.cspec" id="default"/>
+  </language>
+
+  <language processor="AMDuCode"
+            endian="little"
+            size="32"
+            variant="Zen4"
+            version="1.0"
+            slafile="AMDuCode_Zen4.sla"
+            processorspec="AMDuCode.pspec"
+            id="AMDuCode:LE:32:Zen4">
+    <description>AMD Zen 4 Microcode</description>
+    <compiler name="default" spec="AMDuCode.cspec" id="default"/>
+  </language>
+
+  <language processor="AMDuCode"
+            endian="little"
+            size="32"
+            variant="Zen5"
+            version="1.0"
+            slafile="AMDuCode_Zen5.sla"
+            processorspec="AMDuCode.pspec"
+            id="AMDuCode:LE:32:Zen5">
+    <description>AMD Zen 5 Microcode</description>
+    <compiler name="default" spec="AMDuCode.cspec" id="default"/>
+  </language>
+
+  <language processor="AMDuCode"
+            endian="little"
+            size="32"
+            variant="Zen6"
+            version="1.0"
+            slafile="AMDuCode_Zen6.sla"
+            processorspec="AMDuCode.pspec"
+            id="AMDuCode:LE:32:Zen6">
+    <description>AMD Zen 6 Microcode</description>
+    <compiler name="default" spec="AMDuCode.cspec" id="default"/>
+  </language>
+
+  <language processor="AMDuCode"
+            endian="little"
+            size="32"
+            variant="Unknown"
+            version="1.0"
+            slafile="AMDuCode_Unknown.sla"
+            processorspec="AMDuCodeHeader.pspec"
+            id="AMDuCode:LE:32:Unknown">
+    <description>AMD Unknown Microcode</description>
+    <compiler name="default" spec="AMDuCode.cspec" id="default"/>
+  </language>
+
+</language_definitions>

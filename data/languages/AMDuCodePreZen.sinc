@@ -1,0 +1,142 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# SPDX-FileCopyrightText: Antonio Vázquez Blanco <antoniovazquezblanco@gmail.com>
+
+# AMD pre-Zen microcode (families 0x0f-0x12: K8, K10, Griffin, Llano).
+#
+# The body is an array of triads: three 64-bit micro-ops followed by one 32-bit
+# sequence word (28 bytes), one micro-address each. Ghidra addresses are
+# byte-granular, so each op and the sequence word is its own instruction, and a
+# context field (slotpos) tells them apart: 0..2 micro-op, 3 sequence word.
+
+@include "AMDuCodeCommon.sinc"
+
+# The loader pins slotpos at every op and sequence-word address. Noflow keeps a
+# fall-through from carrying the previous slot's value into the next one, so the
+# pinned value always decides.
+define register offset=0x100 size=4 contextreg;
+define context contextreg
+  slotpos = (0,1) noflow
+;
+
+# Opaque condition flag: condition semantics are not modeled, so jcc reads this
+# placeholder and keeps both the taken edge and the fall-through.
+define register offset=0x210 size=1 [ ucond ];
+
+define token uop_tok (64)
+  op_operation = (54,62)   # 9-bit operation type
+  op_hi4       = (59,62)   # top 4 bits (0101 marks a jcc)
+  op_cc        = (54,58)   # jcc condition (5 bits)
+  op_swap      = (53,53)   # swap source/destination (display flag)
+  op_3op       = (52,52)   # 0 = two-operand, 1 = three-operand
+  op_dst       = (46,51)   # destination register (Op1)
+  op_pzs       = (42,42)   # commit P/Z/S flags
+  op_cflag     = (41,41)   # commit C flag
+  op_class     = (37,39)   # 000 RegOp/SpecOp, 001 LdOp, 010 StOp
+  op_seg       = (33,36)   # segment register (ld/st)
+  op_sizezx    = (32,32)   # zero-extend the result
+  op_size      = (30,31)   # operand size selector (b/w/d/q)
+  op_src1      = (24,29)   # first source register (Op2, three-operand only)
+  op_regmode   = (23,23)   # 1 -> register second source, 0 -> immediate
+  op_src2reg   = (9,14)    # register second source (Op3)
+  op_imm       = (0,15)    # immediate second source
+  op_braddr    = (0,11)    # jcc branch target (triad address; low 12 of 17 bits)
+;
+
+define token seq_tok (32)
+  sw_word   = (0,31)
+  sw_action = (14,16)   # 000 next, 010 branch, 001 complete (on logical bits)
+  sw_addr   = (0,11)    # branch target (triad address)
+;
+
+# 32-bit register names. regm* is the macro-op result register; pcd is the
+# next-decode program counter.
+attach names [ op_dst op_src1 op_src2reg ] [
+  eax  ecx  edx  ebx  esp  ebp  esi  edi
+  t1d  t2d  t3d  t4d  t5d  t6d  t7d  t8d
+  t9d  t10d t11d t12d t13d t14d t15d t16d
+  t17d t18d t19d t20d t21d t22d t23d t24d
+  t25d t26d t27d t28d t29d t30d t31d t32d
+  regmd4 regmd5 t35d regmd7 regmd6 t38d t39d t40d
+  t41d t42d t43d t44d t45d t46d t47d t48d
+  pcd  t50d t51d t52d t53d t54d t55d t56d
+];
+
+# Condition codes: even = condition, odd = negated (n-prefixed); 0/1 are the
+# always-false / always-true conditions.
+attach names [ op_cc ] [
+  ccF     ccT     ECF     nECF    EZF     nEZF    SZnZF   nSZnZF
+  MSTRZ   nMSTRZ  STRZ    nSTRZ   MSTRC   nMSTRC  STRZnZF nSTRZnZF
+  OF      nOF     CF      nCF     ZF      nZF     CvZF    nCvZF
+  SF      nSF     PF      nPF     SxOF    nSxOF   SxOvZF  nSxOvZF
+];
+
+# Size suffix, '.'-separated so it never runs into the mnemonic or a number
+# (add.d, unk_op.b 0x38).
+zsz: ".b" is op_size=0 { }
+zsz: ".w" is op_size=1 { }
+zsz: ".d" is op_size=2 { }
+zsz: ".q" is op_size=3 { }
+
+src: op_src2reg is op_regmode=1 & op_src2reg { }
+src: op_imm     is op_regmode=0 & op_imm      { }
+
+# Named operations only; everything else decodes as unk_op.
+rmnem: "add"     is op_operation=0x000 { } rmnem: "or"      is op_operation=0x001 { }
+rmnem: "adc"     is op_operation=0x002 { } rmnem: "sbb"     is op_operation=0x003 { }
+rmnem: "and"     is op_operation=0x004 { } rmnem: "sub"     is op_operation=0x005 { }
+rmnem: "xor"     is op_operation=0x006 { } rmnem: "cmp"     is op_operation=0x007 { }
+rmnem: "test"    is op_operation=0x008 { }
+rmnem: "rll"     is op_operation=0x010 { } rmnem: "rrl"     is op_operation=0x011 { }
+rmnem: "sll"     is op_operation=0x014 { } rmnem: "srl"     is op_operation=0x015 { }
+rmnem: "writepc" is op_operation=0x040 { } rmnem: "mov"     is op_operation=0x060 { }
+rmnem: "mul"     is op_operation=0x070 { } rmnem: "imul"    is op_operation=0x071 { }
+rmnem: "muleh"   is op_operation=0x072 { } rmnem: "mulel"   is op_operation=0x073 { }
+rmnem: "div1"    is op_operation=0x07a { } rmnem: "div2"    is op_operation=0x07c { }
+rmnem: "ld"      is op_operation=0x07f { } rmnem: "st"      is op_operation=0x150 { }
+rmnem: "lea"     is op_operation=0x18d { } rmnem: "bswap"   is op_operation=0x1c0 { }
+rmnem: "not"     is op_operation=0x1f5 { } rmnem: "crash"   is op_operation=0x1ff { }
+
+# Branch targets are triad addresses, scaled to the byte address of the triad (* 28).
+brdest: reloc is op_braddr [ reloc = op_braddr * 28; ] { export *:1 reloc; }
+instr: "jcc" op_cc, brdest is op_hi4=5 & op_cc & brdest { if (ucond) goto brdest; }
+
+# op_hi4!=5 keeps these from shadowing jcc. SLEIGH does not fall back to another
+# constructor when a subtable fails to match, so the operations rmnem names are
+# repeated here (keep the two lists in step).
+instr: rmnem^zsz op_dst, op_src1, src
+  is op_hi4!=5 & op_3op=1
+     & (op_operation=0x000 | op_operation=0x001 | op_operation=0x002 | op_operation=0x003 | op_operation=0x004 | op_operation=0x005
+       | op_operation=0x006 | op_operation=0x007 | op_operation=0x008 | op_operation=0x010 | op_operation=0x011 | op_operation=0x014
+       | op_operation=0x015 | op_operation=0x040 | op_operation=0x060 | op_operation=0x070 | op_operation=0x071 | op_operation=0x072
+       | op_operation=0x073 | op_operation=0x07a | op_operation=0x07c | op_operation=0x07f | op_operation=0x150 | op_operation=0x18d
+       | op_operation=0x1c0 | op_operation=0x1f5 | op_operation=0x1ff)
+     & rmnem & zsz & op_dst & op_src1 & src { }
+instr: rmnem^zsz op_dst, src
+  is op_hi4!=5 & op_3op=0
+     & (op_operation=0x000 | op_operation=0x001 | op_operation=0x002 | op_operation=0x003 | op_operation=0x004 | op_operation=0x005
+       | op_operation=0x006 | op_operation=0x007 | op_operation=0x008 | op_operation=0x010 | op_operation=0x011 | op_operation=0x014
+       | op_operation=0x015 | op_operation=0x040 | op_operation=0x060 | op_operation=0x070 | op_operation=0x071 | op_operation=0x072
+       | op_operation=0x073 | op_operation=0x07a | op_operation=0x07c | op_operation=0x07f | op_operation=0x150 | op_operation=0x18d
+       | op_operation=0x1c0 | op_operation=0x1f5 | op_operation=0x1ff)
+     & rmnem & zsz & op_dst & src { }
+
+# Less specific than the constructors above, so it only takes the operations they do not name.
+instr: "unk_op"^zsz op_operation, op_dst, op_src1, src
+  is op_hi4!=5 & op_3op=1 & zsz & op_operation & op_dst & op_src1 & src { }
+instr: "unk_op"^zsz op_operation, op_dst, src
+  is op_hi4!=5 & op_3op=0 & zsz & op_operation & op_dst & src { }
+
+:^instr is (slotpos=0 | slotpos=1 | slotpos=2) & instr
+{
+  build instr;
+}
+
+swdest: reloc is sw_addr [ reloc = sw_addr * 28; ] { export *:1 reloc; }
+
+:sw_branch swdest is slotpos=3 & sw_action=2 & swdest { goto swdest; }
+
+:sw_complete is slotpos=3 & sw_action=1 { return [0:4]; }
+
+:sw_next is slotpos=3 & sw_action=0 { }
+
+:sw_raw sw_word is slotpos=3 & sw_action!=0 & sw_action!=1 & sw_action!=2 & sw_word { }

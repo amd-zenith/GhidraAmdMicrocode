@@ -1,0 +1,23 @@
+# Output files
+bin/
+dist/
+build/
+
+# Compiled SLEIGH
+*.sla
+
+# JDT
+.classpath
+
+# Gradle
+.gradle
+
+# ANT
+.antProperties.xml
+
+# Eclipse
+.project
+.settings
+
+# MAC OS
+.DS_Store

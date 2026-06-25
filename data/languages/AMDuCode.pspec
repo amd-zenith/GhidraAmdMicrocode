@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  SPDX-License-Identifier: GPL-2.0-or-later
+  SPDX-FileCopyrightText: Antonio Vázquez Blanco <antoniovazquezblanco@gmail.com>
+-->
+
+<processor_spec>
+  <programcounter register="pc"/>
+
+  <context_data>
+    <context_set space="microcode">
+      <set name="slotpos" val="0"/>
+    </context_set>
+  </context_data>
+</processor_spec>
